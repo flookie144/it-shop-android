@@ -1,5 +1,9 @@
 package com.example.itshopapp.ui
 
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,6 +33,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -45,6 +51,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,6 +71,8 @@ fun SellerDashboardScreen(
     currentUserEmail: String = "seller@itshop.com",
     products: List<Product> = ITShopRepository.products,
 ) {
+    val context = LocalContext.current
+
     var showAddForm by remember { mutableStateOf(true) }
     var nameInput by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf(editableCategories.first()) }
@@ -77,6 +86,22 @@ fun SellerDashboardScreen(
 
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
+
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            } catch (_: SecurityException) {
+                // Transient URI grants from some Photo Picker providers remain readable in-session.
+            }
+            imageUrlInput = uri.toString()
+        }
+    }
 
     fun submitNewProduct() {
         val trimmedName = nameInput.trim()
@@ -152,12 +177,15 @@ fun SellerDashboardScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
+            horizontalAlignment = Alignment.CenterHorizontally,
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .widthIn(max = 560.dp)
+                        .fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -192,7 +220,9 @@ fun SellerDashboardScreen(
             item {
                 AnimatedVisibility(visible = showAddForm) {
                     ElevatedCard(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .widthIn(max = 560.dp)
+                            .fillMaxWidth(),
                         shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.elevatedCardColors(
                             containerColor = MaterialTheme.colorScheme.surface,
@@ -268,10 +298,62 @@ fun SellerDashboardScreen(
                                 modifier = Modifier.fillMaxWidth(),
                             )
 
+                            Text(
+                                text = "รูปภาพสินค้า",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Medium,
+                            )
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                FilledTonalButton(
+                                    onClick = {
+                                        photoPickerLauncher.launch(
+                                            PickVisualMediaRequest(
+                                                ActivityResultContracts.PickVisualMedia.ImageOnly,
+                                            ),
+                                        )
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Icon(
+                                        imageVector = GalleryIcon,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("เลือกรูปจากเครื่อง")
+                                }
+
+                                if (imageUrlInput.isNotBlank()) {
+                                    OutlinedButton(
+                                        onClick = { imageUrlInput = "" },
+                                        shape = RoundedCornerShape(12.dp),
+                                    ) {
+                                        Text("ลบรูป")
+                                    }
+                                }
+                            }
+
+                            if (imageUrlInput.isNotBlank()) {
+                                ProductImage(
+                                    imageUrl = imageUrlInput,
+                                    contentDescription = "ตัวอย่างรูปสินค้า",
+                                    category = selectedCategory,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(160.dp),
+                                )
+                            }
+
                             OutlinedTextField(
                                 value = imageUrlInput,
                                 onValueChange = { imageUrlInput = it },
-                                label = { Text("URL รูปภาพสินค้า (ถ้าว่างจะแสดงภาพ Placeholder)") },
+                                label = { Text("หรือใส่ URL รูปภาพ (ไม่บังคับ)") },
                                 placeholder = { Text("https://...") },
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
@@ -299,7 +381,9 @@ fun SellerDashboardScreen(
                                 onClick = { submitNewProduct() },
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier
+                                    .widthIn(max = 320.dp)
                                     .fillMaxWidth()
+                                    .align(Alignment.CenterHorizontally)
                                     .height(48.dp),
                             ) {
                                 Icon(
@@ -368,7 +452,9 @@ private fun SellerProductItemCard(
     onDeleteClick: () -> Unit,
 ) {
     ElevatedCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .widthIn(max = 560.dp)
+            .fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.elevatedCardColors(
             containerColor = MaterialTheme.colorScheme.surface,

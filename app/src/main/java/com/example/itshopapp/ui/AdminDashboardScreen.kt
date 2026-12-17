@@ -296,7 +296,7 @@ private fun SummaryStatCard(
             Text(
                 text = title,
                 style = MaterialTheme.typography.labelMedium,
-                color = contentColor.copy(alpha = 0.85f),
+                color = contentColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -309,7 +309,7 @@ private fun SummaryStatCard(
             Text(
                 text = unit,
                 style = MaterialTheme.typography.labelSmall,
-                color = contentColor.copy(alpha = 0.75f),
+                color = contentColor,
             )
         }
     }

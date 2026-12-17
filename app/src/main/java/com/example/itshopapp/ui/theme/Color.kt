@@ -2,10 +2,16 @@ package com.example.itshopapp.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val Purple80 = Color(0xFFD0BCFF)
-val PurpleGrey80 = Color(0xFFCCC2DC)
-val Pink80 = Color(0xFFEFB8C8)
+val RedPrimary = Color(0xFFDC2626)
+val RedAccent = Color(0xFFE53935)
+val RedSoftContainer = Color(0xFFFEE2E2)
+val RedDarkText = Color(0xFF991B1B)
 
-val Purple40 = Color(0xFF6650a4)
-val PurpleGrey40 = Color(0xFF625b71)
-val Pink40 = Color(0xFF7D5260)
+val LightBackground = Color(0xFFFFFFFF)
+val LightSurface = Color(0xFFFFFFFF)
+val LightGrayCanvas = Color(0xFFF5F5F5)
+val LightGrayBorder = Color(0xFFE5E7EB)
+val LightSlateContainer = Color(0xFFF3F4F6)
+
+val InkBlack = Color(0xFF1F2937)
+val MutedGray = Color(0xFF6B7280)

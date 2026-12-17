@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -40,6 +41,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -166,7 +169,9 @@ fun LoginScreen(
             Spacer(modifier = Modifier.height(24.dp))
 
             ElevatedCard(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .widthIn(max = 460.dp)
+                    .fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.elevatedCardColors(
                     containerColor = MaterialTheme.colorScheme.surface,
@@ -257,8 +262,13 @@ fun LoginScreen(
                         onClick = { performLogin() },
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
+                            .widthIn(max = 320.dp)
                             .fillMaxWidth()
-                            .height(50.dp),
+                            .align(Alignment.CenterHorizontally)
+                            .height(50.dp)
+                            .semantics {
+                                contentDescription = "ยืนยันการเข้าสู่ระบบ"
+                            },
                     ) {
                         Text(
                             text = "เข้าสู่ระบบ",
@@ -272,7 +282,9 @@ fun LoginScreen(
             Spacer(modifier = Modifier.height(18.dp))
 
             ElevatedCard(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .widthIn(max = 460.dp)
+                    .fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.elevatedCardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -346,6 +358,9 @@ private fun QuickLoginChip(
     FilledTonalButton(
         onClick = onClick,
         shape = RoundedCornerShape(10.dp),
+        modifier = Modifier.semantics {
+            contentDescription = "กรอกข้อมูลทดสอบ $label"
+        },
     ) {
         Text(
             text = label,

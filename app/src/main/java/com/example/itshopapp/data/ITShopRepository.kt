@@ -50,6 +50,19 @@ object ITShopRepository {
         return nextQty
     }
 
+    fun decrementFromCart(productId: Int) {
+        val current = cartQuantities[productId] ?: 0
+        if (current <= 1) {
+            cartQuantities.remove(productId)
+        } else {
+            cartQuantities[productId] = current - 1
+        }
+    }
+
+    fun removeFromCart(productId: Int) {
+        cartQuantities.remove(productId)
+    }
+
     fun clearCart() {
         cartQuantities.clear()
     }
@@ -61,6 +74,9 @@ object ITShopRepository {
         spec: String,
         description: String,
         imageUrl: String,
+        rating: Double = 5.0,
+        soldCount: Int = 0,
+        discountPercent: Int = 0,
     ): Product {
         val newProduct = Product(
             id = nextProductId++,
@@ -70,6 +86,9 @@ object ITShopRepository {
             spec = spec.trim(),
             description = description.trim().ifEmpty { "สินค้าไอทีคุณภาพจากร้าน IT Shop" },
             imageUrl = imageUrl.trim(),
+            rating = rating,
+            soldCount = soldCount,
+            discountPercent = discountPercent,
         )
         products.add(0, newProduct)
         return newProduct

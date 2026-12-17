@@ -43,16 +43,20 @@ fun ProductImage(
     contentDescription: String,
     category: String,
     modifier: Modifier = Modifier,
+    placeholderBackgroundColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
 ) {
     val trimmedUrl = imageUrl.trim()
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            .background(placeholderBackgroundColor),
         contentAlignment = Alignment.Center,
     ) {
         if (trimmedUrl.isEmpty()) {
-            ProductImagePlaceholder(category = category)
+            ProductImagePlaceholder(
+                category = category,
+                backgroundColor = placeholderBackgroundColor,
+            )
         } else {
             SubcomposeAsyncImage(
                 model = ImageRequest.Builder(LocalContext.current)
@@ -74,7 +78,10 @@ fun ProductImage(
                     }
                 },
                 error = {
-                    ProductImagePlaceholder(category = category)
+                    ProductImagePlaceholder(
+                        category = category,
+                        backgroundColor = placeholderBackgroundColor,
+                    )
                 },
             )
         }
@@ -85,11 +92,12 @@ fun ProductImage(
 fun ProductImagePlaceholder(
     category: String,
     modifier: Modifier = Modifier,
+    backgroundColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
 ) {
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .background(backgroundColor)
             .padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -513,6 +521,197 @@ val ArrowBackIcon: ImageVector by lazy {
             lineTo(7.83f, 13f)
             horizontalLineTo(20f)
             verticalLineTo(11f)
+            close()
+        }
+    }.build()
+}
+
+val GalleryIcon: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "PhotoLibrary",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        path(fill = SolidColor(Color.Black)) {
+            moveTo(22f, 16f)
+            verticalLineTo(4f)
+            curveTo(22f, 2.9f, 21.1f, 2f, 20f, 2f)
+            horizontalLineTo(8f)
+            curveTo(6.9f, 2f, 6f, 2.9f, 6f, 4f)
+            verticalLineTo(16f)
+            curveTo(6f, 17.1f, 6.9f, 18f, 8f, 18f)
+            horizontalLineTo(20f)
+            curveTo(21.1f, 18f, 22f, 17.1f, 22f, 16f)
+            close()
+            moveTo(11f, 12f)
+            lineTo(13.03f, 14.71f)
+            lineTo(16f, 11f)
+            lineTo(20f, 16f)
+            horizontalLineTo(8f)
+            lineTo(11f, 12f)
+            close()
+            moveTo(2f, 6f)
+            verticalLineTo(20f)
+            curveTo(2f, 21.1f, 2.9f, 22f, 4f, 22f)
+            horizontalLineTo(18f)
+            verticalLineTo(20f)
+            horizontalLineTo(4f)
+            verticalLineTo(6f)
+            horizontalLineTo(2f)
+            close()
+        }
+    }.build()
+}
+
+val HomeIcon: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "Home",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        path(fill = SolidColor(Color.Black)) {
+            moveTo(10f, 20f)
+            verticalLineTo(14f)
+            horizontalLineTo(14f)
+            verticalLineTo(20f)
+            horizontalLineTo(19f)
+            verticalLineTo(12f)
+            horizontalLineTo(22f)
+            lineTo(12f, 3f)
+            lineTo(2f, 12f)
+            horizontalLineTo(5f)
+            verticalLineTo(20f)
+            close()
+        }
+    }.build()
+}
+
+val CategoryGridIcon: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "Category",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        path(fill = SolidColor(Color.Black)) {
+            moveTo(12f, 2f)
+            lineTo(6.5f, 11f)
+            horizontalLineTo(17.5f)
+            close()
+            moveTo(17.5f, 13f)
+            curveTo(15.01f, 13f, 13f, 15.01f, 13f, 17.5f)
+            reflectiveCurveTo(15.01f, 22f, 17.5f, 22f)
+            reflectiveCurveTo(22f, 19.99f, 22f, 17.5f)
+            reflectiveCurveTo(19.99f, 13f, 17.5f, 13f)
+            close()
+            moveTo(3f, 21.5f)
+            horizontalLineTo(11f)
+            verticalLineTo(13.5f)
+            horizontalLineTo(3f)
+            verticalLineTo(21.5f)
+            close()
+        }
+    }.build()
+}
+
+val ChatIcon: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "Chat",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        path(fill = SolidColor(Color.Black)) {
+            moveTo(20f, 2f)
+            horizontalLineTo(4f)
+            curveTo(2.9f, 2f, 2f, 2.9f, 2f, 4f)
+            verticalLineTo(22f)
+            lineTo(6f, 18f)
+            horizontalLineTo(20f)
+            curveTo(21.1f, 18f, 22f, 17.1f, 22f, 16f)
+            verticalLineTo(4f)
+            curveTo(22f, 2.9f, 21.1f, 2f, 20f, 2f)
+            close()
+        }
+    }.build()
+}
+
+val AccountIcon: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "Person",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        path(fill = SolidColor(Color.Black)) {
+            moveTo(12f, 12f)
+            curveTo(14.21f, 12f, 16f, 10.21f, 16f, 8f)
+            reflectiveCurveTo(14.21f, 4f, 12f, 4f)
+            reflectiveCurveTo(8f, 5.79f, 8f, 8f)
+            reflectiveCurveTo(9.79f, 12f, 12f, 12f)
+            close()
+            moveTo(12f, 14f)
+            curveTo(9.33f, 14f, 4f, 15.34f, 4f, 18f)
+            verticalLineTo(20f)
+            horizontalLineTo(20f)
+            verticalLineTo(18f)
+            curveTo(20f, 15.34f, 14.67f, 14f, 12f, 14f)
+            close()
+        }
+    }.build()
+}
+
+val StarIcon: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "Star",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        path(fill = SolidColor(Color.Black)) {
+            moveTo(12f, 17.27f)
+            lineTo(18.18f, 21f)
+            lineTo(16.54f, 13.97f)
+            lineTo(22f, 9.24f)
+            lineTo(14.81f, 8.63f)
+            lineTo(12f, 2f)
+            lineTo(9.19f, 8.63f)
+            lineTo(2f, 9.24f)
+            lineTo(7.46f, 13.97f)
+            lineTo(5.82f, 21f)
+            close()
+        }
+    }.build()
+}
+
+val BoltIcon: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "Bolt",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        path(fill = SolidColor(Color.Black)) {
+            moveTo(11f, 21f)
+            horizontalLineTo(10f)
+            lineTo(11f, 14f)
+            horizontalLineTo(7.5f)
+            curveTo(6.92f, 14f, 6.72f, 13.68f, 6.95f, 13.18f)
+            lineTo(12.2f, 3f)
+            horizontalLineTo(13f)
+            lineTo(12f, 10f)
+            horizontalLineTo(15.5f)
+            curveTo(16.09f, 10f, 16.29f, 10.33f, 16.03f, 10.83f)
+            lineTo(11f, 21f)
             close()
         }
     }.build()
