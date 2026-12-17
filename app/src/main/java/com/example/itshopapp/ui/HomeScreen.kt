@@ -24,12 +24,14 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -41,49 +43,53 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.example.itshopapp.data.ITShopRepository
 import com.example.itshopapp.data.Product
+import com.example.itshopapp.data.User
 import com.example.itshopapp.data.productCategories
-import com.example.itshopapp.data.sampleProducts
 import com.example.itshopapp.ui.theme.ITShopAppTheme
 import kotlinx.coroutines.launch
-import java.text.NumberFormat
-import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     modifier: Modifier = Modifier,
-    products: List<Product> = sampleProducts
+    products: List<Product> = ITShopRepository.products,
+    cartQuantities: Map<Int, Int> = ITShopRepository.cartQuantities,
+    currentUser: User? = null,
+    onLoginClick: () -> Unit = {},
+    onLogout: () -> Unit = {},
+    onRequireLoginForCheckout: () -> Unit = onLoginClick,
 ) {
+    var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("All") }
-    val cartQuantities = remember { mutableStateMapOf<Int, Int>() }
     var showCartDialog by remember { mutableStateOf(false) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
 
-    val filteredProducts = remember(selectedCategory, products) {
-        if (selectedCategory == "All") {
-            products
-        } else {
-            products.filter { it.category.equals(selectedCategory, ignoreCase = true) }
+    val trimmedQuery = searchQuery.trim()
+    val filteredProducts = remember(selectedCategory, trimmedQuery, products.toList()) {
+        products.filter { product ->
+            val matchesCategory = selectedCategory == "All" ||
+                product.category.equals(selectedCategory, ignoreCase = true)
+            val matchesQuery = trimmedQuery.isEmpty() ||
+                product.name.contains(trimmedQuery, ignoreCase = true) ||
+                product.spec.contains(trimmedQuery, ignoreCase = true) ||
+                product.category.contains(trimmedQuery, ignoreCase = true)
+            matchesCategory && matchesQuery
         }
     }
 
@@ -100,12 +106,18 @@ fun HomeScreen(
                         Text(
                             text = "IT Shop",
                             style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            text = "PC Hardware & Gaming Gear",
+                            text = if (currentUser != null) {
+                                "${currentUser.name} (${currentUser.email})"
+                            } else {
+                                "โหมดผู้เยี่ยมชม (Guest)"
+                            },
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 },
@@ -118,39 +130,88 @@ fun HomeScreen(
                                         Text(text = totalCartItems.toString())
                                     }
                                 }
-                            }
+                            },
                         ) {
                             Icon(
                                 imageVector = ShoppingCartIcon,
-                                contentDescription = "ตะกร้าสินค้า"
+                                contentDescription = "ตะกร้าสินค้า",
+                            )
+                        }
+                    }
+
+                    if (currentUser == null) {
+                        FilledTonalButton(
+                            onClick = onLoginClick,
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(end = 8.dp),
+                        ) {
+                            Text(
+                                text = "เข้าสู่ระบบ",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    } else {
+                        IconButton(onClick = onLogout) {
+                            Icon(
+                                imageVector = LogoutIcon,
+                                contentDescription = "ออกจากระบบ",
                             )
                         }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface
-                )
+                    titleContentColor = MaterialTheme.colorScheme.onSurface,
+                ),
             )
-        }
+        },
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .padding(innerPadding),
         ) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = { Text("ค้นหาสินค้า เช่น RTX, Core i7, DDR5...") },
+                leadingIcon = {
+                    Icon(
+                        imageVector = SearchIcon,
+                        contentDescription = null,
+                    )
+                },
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { searchQuery = "" }) {
+                            Icon(
+                                imageVector = CloseIcon,
+                                contentDescription = "ล้างคำค้นหา",
+                            )
+                        }
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, top = 12.dp),
+            )
+
             CategoryFilterBar(
                 categories = productCategories,
                 selectedCategory = selectedCategory,
-                onCategorySelected = { selectedCategory = it }
+                onCategorySelected = { selectedCategory = it },
             )
 
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = if (selectedCategory == "All") {
@@ -160,39 +221,60 @@ fun HomeScreen(
                     },
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
                     text = "${filteredProducts.size} รายการ",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                items(
-                    items = filteredProducts,
-                    key = { it.id }
-                ) { product ->
-                    ProductCard(
-                        product = product,
-                        quantityInCart = cartQuantities[product.id] ?: 0,
-                        onAddToCart = {
-                            val nextQty = (cartQuantities[product.id] ?: 0) + 1
-                            cartQuantities[product.id] = nextQty
-                            coroutineScope.launch {
-                                snackbarHostState.currentSnackbarData?.dismiss()
-                                snackbarHostState.showSnackbar(
-                                    message = "เพิ่ม ${product.name} ลงตะกร้าแล้ว (จำนวน $nextQty)",
-                                    duration = SnackbarDuration.Short
-                                )
-                            }
-                        }
+            if (filteredProducts.isEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(
+                        text = "ไม่พบสินค้าที่ตรงกับเงื่อนไข",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
                     )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "ลองเปลี่ยนคำค้นหาหรือเลือกหมวดหมู่ All เพื่อดูสินค้าทั้งหมด",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    items(
+                        items = filteredProducts,
+                        key = { it.id },
+                    ) { product ->
+                        ProductCard(
+                            product = product,
+                            quantityInCart = cartQuantities[product.id] ?: 0,
+                            onAddToCart = {
+                                val nextQty = ITShopRepository.addToCart(product.id)
+                                coroutineScope.launch {
+                                    snackbarHostState.currentSnackbarData?.dismiss()
+                                    snackbarHostState.showSnackbar(
+                                        message = "เพิ่ม ${product.name} ลงตะกร้าแล้ว (จำนวน $nextQty)",
+                                        duration = SnackbarDuration.Short,
+                                    )
+                                }
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -202,11 +284,33 @@ fun HomeScreen(
         CartSummaryDialog(
             products = products,
             cartQuantities = cartQuantities,
+            isLoggedIn = currentUser != null,
+            onPlaceOrder = { summary, total ->
+                if (currentUser == null) {
+                    showCartDialog = false
+                    onRequireLoginForCheckout()
+                } else {
+                    ITShopRepository.addOrder(
+                        customerEmail = currentUser.email,
+                        itemsSummary = summary,
+                        totalAmount = total,
+                    )
+                    ITShopRepository.clearCart()
+                    showCartDialog = false
+                    coroutineScope.launch {
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        snackbarHostState.showSnackbar(
+                            message = "ส่งคำสั่งซื้อเรียบร้อยแล้ว (${formatBaht(total)})",
+                            duration = SnackbarDuration.Short,
+                        )
+                    }
+                }
+            },
             onClearCart = {
-                cartQuantities.clear()
+                ITShopRepository.clearCart()
                 showCartDialog = false
             },
-            onDismiss = { showCartDialog = false }
+            onDismiss = { showCartDialog = false },
         )
     }
 }
@@ -215,12 +319,12 @@ fun HomeScreen(
 private fun CategoryFilterBar(
     categories: List<String>,
     selectedCategory: String,
-    onCategorySelected: (String) -> Unit
+    onCategorySelected: (String) -> Unit,
 ) {
     LazyRow(
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items(categories) { category ->
             val selected = category == selectedCategory
@@ -230,7 +334,7 @@ private fun CategoryFilterBar(
                 label = {
                     Text(
                         text = category,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                     )
                 },
                 leadingIcon = if (selected) {
@@ -238,13 +342,13 @@ private fun CategoryFilterBar(
                         Icon(
                             imageVector = CheckIcon,
                             contentDescription = null,
-                            modifier = Modifier.size(FilterChipDefaults.IconSize)
+                            modifier = Modifier.size(FilterChipDefaults.IconSize),
                         )
                     }
                 } else {
                     null
                 },
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(12.dp),
             )
         }
     }
@@ -254,7 +358,7 @@ private fun CategoryFilterBar(
 private fun ProductCard(
     product: Product,
     quantityInCart: Int,
-    onAddToCart: () -> Unit
+    onAddToCart: () -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
 
@@ -265,33 +369,44 @@ private fun ProductCard(
             .animateContentSize(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.elevatedCardColors(
-            containerColor = MaterialTheme.colorScheme.surface
+            containerColor = MaterialTheme.colorScheme.surface,
         ),
-        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(16.dp),
         ) {
+            ProductImage(
+                imageUrl = product.imageUrl,
+                contentDescription = product.name,
+                category = product.category,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(170.dp),
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 CategoryBadge(category = product.category)
 
                 if (quantityInCart > 0) {
                     Surface(
                         color = MaterialTheme.colorScheme.tertiaryContainer,
-                        shape = RoundedCornerShape(8.dp)
+                        shape = RoundedCornerShape(8.dp),
                     ) {
                         Text(
                             text = "ในตะกร้า $quantityInCart",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onTertiaryContainer,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         )
                     }
                 }
@@ -303,7 +418,7 @@ private fun ProductCard(
                 text = product.name,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurface,
             )
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -311,14 +426,14 @@ private fun ProductCard(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f),
-                shape = RoundedCornerShape(10.dp)
+                shape = RoundedCornerShape(10.dp),
             ) {
                 Text(
                     text = product.spec,
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                 )
             }
 
@@ -329,7 +444,7 @@ private fun ProductCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = if (expanded) Int.MAX_VALUE else 2,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
             )
 
             Spacer(modifier = Modifier.height(14.dp))
@@ -337,19 +452,19 @@ private fun ProductCard(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column {
                     Text(
                         text = "ราคา",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
                         text = formatBaht(product.price),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.primary,
                     )
                 }
 
@@ -359,17 +474,17 @@ private fun ProductCard(
                         contentDescription = "เพิ่ม ${product.name} ลงตะกร้า"
                     },
                     shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                 ) {
                     Icon(
                         imageVector = AddShoppingCartIcon,
                         contentDescription = null,
-                        modifier = Modifier.size(ButtonDefaults.IconSize)
+                        modifier = Modifier.size(ButtonDefaults.IconSize),
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = "เพิ่มลงตะกร้า",
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
                     )
                 }
             }
@@ -378,34 +493,13 @@ private fun ProductCard(
 }
 
 @Composable
-private fun CategoryBadge(category: String) {
-    val (containerColor, contentColor) = when (category.uppercase()) {
-        "CPU" -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
-        "GPU" -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
-        "RAM" -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
-        else -> MaterialTheme.colorScheme.surfaceContainerHigh to MaterialTheme.colorScheme.onSurfaceVariant
-    }
-
-    Surface(
-        color = containerColor,
-        shape = RoundedCornerShape(8.dp)
-    ) {
-        Text(
-            text = category,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = contentColor,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-        )
-    }
-}
-
-@Composable
 private fun CartSummaryDialog(
     products: List<Product>,
     cartQuantities: Map<Int, Int>,
+    isLoggedIn: Boolean,
+    onPlaceOrder: (summary: String, totalAmount: Int) -> Unit,
     onClearCart: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
     val itemsInCart = products.mapNotNull { product ->
         val qty = cartQuantities[product.id] ?: 0
@@ -418,7 +512,7 @@ private fun CartSummaryDialog(
         title = {
             Text(
                 text = "ตะกร้าสินค้า",
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
             )
         },
         text = {
@@ -426,7 +520,7 @@ private fun CartSummaryDialog(
                 Text(
                     text = "ยังไม่มีสินค้าในตะกร้า กด \"เพิ่มลงตะกร้า\" เพื่อเลือกซื้อสินค้าไอทีได้เลย",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -434,7 +528,7 @@ private fun CartSummaryDialog(
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
@@ -442,19 +536,19 @@ private fun CartSummaryDialog(
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Medium,
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
                                     text = "x$qty • ${formatBaht(product.price)}",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = formatBaht(product.price * qty),
                                 style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
                             )
                         }
                     }
@@ -462,180 +556,67 @@ private fun CartSummaryDialog(
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
                             text = "ยอดรวมทั้งหมด",
                             style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
                         )
                         Text(
                             text = formatBaht(totalPrice),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.primary
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    if (!isLoggedIn) {
+                        Text(
+                            text = "* กรุณาเข้าสู่ระบบเพื่อยืนยันคำสั่งซื้อ (สินค้าในตะกร้าจะถูกเก็บไว้)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("ปิด")
+            if (itemsInCart.isNotEmpty()) {
+                Button(
+                    onClick = {
+                        val summary = itemsInCart.joinToString(", ") { (product, qty) ->
+                            "${product.name} x$qty"
+                        }
+                        onPlaceOrder(summary, totalPrice)
+                    },
+                ) {
+                    Text("สั่งซื้อ")
+                }
+            } else {
+                TextButton(onClick = onDismiss) {
+                    Text("ปิด")
+                }
             }
         },
         dismissButton = {
             if (itemsInCart.isNotEmpty()) {
-                TextButton(onClick = onClearCart) {
-                    Text(
-                        text = "ล้างตะกร้า",
-                        color = MaterialTheme.colorScheme.error
-                    )
+                Row {
+                    TextButton(onClick = onClearCart) {
+                        Text(
+                            text = "ล้างตะกร้า",
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                    TextButton(onClick = onDismiss) {
+                        Text("ปิด")
+                    }
                 }
             }
-        }
+        },
     )
 }
 
-private fun formatBaht(amount: Int): String {
-    val formatter = NumberFormat.getNumberInstance(Locale.US)
-    return "฿${formatter.format(amount)}"
-}
-
-private val ShoppingCartIcon: ImageVector by lazy {
-    ImageVector.Builder(
-        name = "ShoppingCart",
-        defaultWidth = 24.dp,
-        defaultHeight = 24.dp,
-        viewportWidth = 24f,
-        viewportHeight = 24f
-    ).apply {
-        path(fill = SolidColor(Color.Black)) {
-            moveTo(7f, 18f)
-            curveTo(5.9f, 18f, 5.01f, 18.9f, 5.01f, 20f)
-            reflectiveCurveTo(5.9f, 22f, 7f, 22f)
-            reflectiveCurveTo(9f, 21.1f, 9f, 20f)
-            reflectiveCurveTo(8.1f, 18f, 7f, 18f)
-            close()
-            moveTo(1f, 2f)
-            verticalLineTo(4f)
-            horizontalLineTo(3f)
-            lineTo(6.6f, 11.59f)
-            lineTo(5.25f, 14.04f)
-            curveTo(5.09f, 14.32f, 5f, 14.65f, 5f, 15f)
-            curveTo(5f, 16.1f, 5.9f, 17f, 7f, 17f)
-            horizontalLineTo(19f)
-            verticalLineTo(15f)
-            horizontalLineTo(7.42f)
-            curveTo(7.28f, 15f, 7.17f, 14.89f, 7.17f, 14.75f)
-            lineTo(7.2f, 14.63f)
-            lineTo(8.1f, 13f)
-            horizontalLineTo(15.55f)
-            curveTo(16.3f, 13f, 16.96f, 12.59f, 17.3f, 11.97f)
-            lineTo(20.88f, 5.48f)
-            curveTo(20.96f, 5.34f, 21f, 5.17f, 21f, 5f)
-            curveTo(21f, 4.45f, 20.55f, 4f, 20f, 4f)
-            horizontalLineTo(5.21f)
-            lineTo(4.27f, 2f)
-            horizontalLineTo(1f)
-            close()
-            moveTo(17f, 18f)
-            curveTo(15.9f, 18f, 15.01f, 18.9f, 15.01f, 20f)
-            reflectiveCurveTo(15.9f, 22f, 17f, 22f)
-            reflectiveCurveTo(19f, 21.1f, 19f, 20f)
-            reflectiveCurveTo(18.1f, 18f, 17f, 18f)
-            close()
-        }
-    }.build()
-}
-
-private val AddShoppingCartIcon: ImageVector by lazy {
-    ImageVector.Builder(
-        name = "AddShoppingCart",
-        defaultWidth = 24.dp,
-        defaultHeight = 24.dp,
-        viewportWidth = 24f,
-        viewportHeight = 24f
-    ).apply {
-        path(fill = SolidColor(Color.Black)) {
-            moveTo(11f, 9f)
-            horizontalLineTo(13f)
-            verticalLineTo(6f)
-            horizontalLineTo(16f)
-            verticalLineTo(4f)
-            horizontalLineTo(13f)
-            verticalLineTo(1f)
-            horizontalLineTo(11f)
-            verticalLineTo(4f)
-            horizontalLineTo(8f)
-            verticalLineTo(6f)
-            horizontalLineTo(11f)
-            verticalLineTo(9f)
-            close()
-            moveTo(7f, 18f)
-            curveTo(5.9f, 18f, 5.01f, 18.9f, 5.01f, 20f)
-            reflectiveCurveTo(5.9f, 22f, 7f, 22f)
-            reflectiveCurveTo(9f, 21.1f, 9f, 20f)
-            reflectiveCurveTo(8.1f, 18f, 7f, 18f)
-            close()
-            moveTo(17f, 18f)
-            curveTo(15.9f, 18f, 15.01f, 18.9f, 15.01f, 20f)
-            reflectiveCurveTo(15.9f, 22f, 17f, 22f)
-            reflectiveCurveTo(19f, 21.1f, 19f, 20f)
-            reflectiveCurveTo(18.1f, 18f, 17f, 18f)
-            close()
-            moveTo(7.17f, 14.75f)
-            lineTo(7.2f, 14.63f)
-            lineTo(8.1f, 13f)
-            horizontalLineTo(15.55f)
-            curveTo(16.3f, 13f, 16.96f, 12.59f, 17.3f, 11.97f)
-            lineTo(21.16f, 4.96f)
-            lineTo(19.42f, 4f)
-            lineTo(19.41f, 4f)
-            lineTo(18.31f, 6f)
-            lineTo(15.55f, 11f)
-            horizontalLineTo(8.53f)
-            lineTo(8.4f, 10.73f)
-            lineTo(6.16f, 6f)
-            lineTo(5.21f, 4f)
-            lineTo(4.27f, 2f)
-            horizontalLineTo(1f)
-            verticalLineTo(4f)
-            horizontalLineTo(3f)
-            lineTo(6.6f, 11.59f)
-            lineTo(5.25f, 14.04f)
-            curveTo(5.09f, 14.32f, 5f, 14.65f, 5f, 15f)
-            curveTo(5f, 16.1f, 5.9f, 17f, 7f, 17f)
-            horizontalLineTo(19f)
-            verticalLineTo(15f)
-            horizontalLineTo(7.42f)
-            curveTo(7.29f, 15f, 7.17f, 14.89f, 7.17f, 14.75f)
-            close()
-        }
-    }.build()
-}
-
-private val CheckIcon: ImageVector by lazy {
-    ImageVector.Builder(
-        name = "Check",
-        defaultWidth = 24.dp,
-        defaultHeight = 24.dp,
-        viewportWidth = 24f,
-        viewportHeight = 24f
-    ).apply {
-        path(fill = SolidColor(Color.Black)) {
-            moveTo(9f, 16.17f)
-            lineTo(4.83f, 12f)
-            lineTo(3.41f, 13.41f)
-            lineTo(9f, 19f)
-            lineTo(21f, 7f)
-            lineTo(19.59f, 5.59f)
-            close()
-        }
-    }.build()
-}
-
-@Preview(name = "IT Shop Home", showSystemUi = true)
+@Preview(name = "IT Shop Guest Home", showSystemUi = true)
 @Composable
 private fun HomeScreenPreview() {
     ITShopAppTheme(dynamicColor = false) {
